@@ -1,14 +1,9 @@
-// Single source of truth for the one-screen portfolio. Edit here.
+// Single source of truth for the one-page portfolio. Edit here.
 
 export const profile = {
-    user: "rax",
-    host: "portfolio",
     name: "Raxhacks",
-    tagline: "software engineer · founder",
-    bio: [
-        "I'm a software engineer. Before this I was a founder,",
-        "building in ed-tech and audio. Off the clock, I'm training or eating lots of food.",
-    ],
+    tagline: "Software engineer & founder",
+    bio: "I'm a software engineer. Before this I was a founder, building in ed-tech and audio. Off the clock, I'm training or eating lots of food.",
 };
 
 // Current work — the one status that matters.
@@ -17,13 +12,6 @@ export const now = {
     role: "Software Engineer",
 };
 
-// Drop your real photo at public/me.jpg to replace the placeholder.
-export const avatar = {
-    src: "/me.jpeg",
-    alt: "Portrait of Raxhacks",
-};
-
-// Drop your real CV at public/cv.pdf to replace the placeholder.
 export const cv = "/cv.pdf";
 
 export type Contact = {
@@ -32,7 +20,7 @@ export type Contact = {
 };
 
 export const contact: Contact[] = [
-    { label: "github", href: "https://github.com/raxhacks" },
-    { label: "email", href: "mailto:raxhacksofficial@gmail.com" },
-    { label: "linkedin", href: "https://linkedin.com/in/rgzmn" },
+    { label: "GitHub", href: "https://github.com/raxhacks" },
+    { label: "LinkedIn", href: "https://linkedin.com/in/rgzmn" },
+    { label: "Email", href: "mailto:raxhacksofficial@gmail.com" },
 ];

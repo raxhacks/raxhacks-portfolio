@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { firaCode, spaceMono } from "@/constants/fonts";
+import { anybody, newsreader, firaCode } from "@/constants/fonts";
 
 export const metadata: Metadata = {
   title: "Raxhacks",
@@ -16,9 +16,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${spaceMono.variable} ${firaCode.variable} antialiased`}
+      className={`${anybody.variable} ${newsreader.variable} ${firaCode.variable}`}
     >
-      <body className="min-h-screen bg-term-bg font-fira-code text-term-fg">
+      <body className="min-h-dvh bg-black text-white">
         {children}
       </body>
     </html>
