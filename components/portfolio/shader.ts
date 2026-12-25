@@ -1,5 +1,7 @@
 // The whole backdrop is one fragment shader: it floats a camera over a photo,
 // softens and grains it, and flies between two photos when `uK` moves 0 -> 1.
+// A project's cutout is drawn into the same picture before the soft focus, grade
+// and grain, so it always looks like it was shot in whatever place is behind it.
 
 export const VERT = /* glsl */ `
 attribute vec2 aPos;
@@ -27,6 +29,12 @@ uniform vec2 uFocusB;
 uniform vec2 uPhase;    // so each photo drifts on its own clock
 uniform vec2 uPointer;  // -1..1
 uniform float uDim;     // 0..1, darkens the photo behind reading text
+
+uniform sampler2D uC;   // a project's cutout, premultiplied alpha
+uniform vec4 uFig;      // where it stands: centre xy and size zw, in screen units, y up
+uniform vec2 uFigClip;  // the band of the screen it may show in (a scrolling panel)
+uniform float uFigShow; // 0..1 presence
+uniform float uFigWipe; // 0..1 how far it has materialised, from the ground up
 
 const float ASPECT = 0.75;  // photos are 3:4
 const float PI = 3.14159265;
@@ -59,6 +67,54 @@ vec4 camera(vec2 focus, float ph) {
     c += uPointer * vec2(0.010, 0.008);
 
     return vec4(clamp(c, 0.5 * ext + 0.02, 1.0 - 0.5 * ext - 0.02), ext);
+}
+
+float lum(vec3 c) {
+    return dot(c, vec3(0.299, 0.587, 0.114));
+}
+
+// Height of the scan line the cutout materialises behind, in the cutout's own 0..1.
+float scanHeight() {
+    return uFigWipe * 1.3 - 0.15;
+}
+
+float figureClip(vec2 p) {
+    return smoothstep(uFigClip.x, uFigClip.x + 0.025, p.y)
+        * (1.0 - smoothstep(uFigClip.y - 0.025, uFigClip.y, p.y));
+}
+
+// The cutout at a screen position: premultiplied colour and alpha.
+vec4 figure(vec2 p) {
+    vec2 q = (p - uFig.xy) / uFig.zw + 0.5;
+    vec2 inside = step(vec2(0.0), q) * step(q, vec2(1.0));
+    vec4 c = texture2D(uC, vec2(q.x, 1.0 - q.y));
+    float front = scanHeight();
+
+    float a = inside.x * inside.y * figureClip(p)
+        * smoothstep(0.0, 0.18, q.y)                              // feet dissolve
+        * (1.0 - smoothstep(front - 0.07, front + 0.07, q.y));    // above the line: not yet
+
+    // Just under the line it is still overexposed and colourless.
+    float fresh = smoothstep(front - 0.3, front, q.y) * (1.0 - smoothstep(0.85, 1.0, uFigWipe));
+    c.rgb = mix(c.rgb, vec3(1.0, 0.94, 0.84) * c.a * (0.55 + lum(c.rgb)), fresh);
+
+    return c * a * uFigShow;
+}
+
+float scanline(vec2 p) {
+    vec2 q = (p - uFig.xy) / uFig.zw + 0.5;
+    float d = (q.y - scanHeight()) * uFig.w * uRes.y / uPx;      // CSS px from the line
+    float across = smoothstep(0.0, 0.2, q.x) * (1.0 - smoothstep(0.8, 1.0, q.x));
+    float live = smoothstep(0.0, 0.06, uFigWipe) * (1.0 - smoothstep(0.8, 0.95, uFigWipe));
+    return (exp(-d * d * 0.5) + 0.3 * exp(-abs(d) / 14.0)) * across * live * figureClip(p) * uFigShow;
+}
+
+// Light the cutout with the place it is standing in: its colour cast and some of
+// its brightness.
+vec4 lit(vec4 f, vec3 ambient) {
+    float al = lum(ambient);
+    f.rgb *= mix(vec3(1.0), ambient / max(al, 0.08), 0.5) * mix(1.0, 0.5 + al, 0.45);
+    return f;
 }
 
 vec3 bloom(sampler2D tex, vec2 uv, vec2 radius, float spin) {
@@ -118,7 +174,31 @@ void main() {
         col = acc / wsum;
     }
 
-    // Soft focus: blur the photo a little and screen that back over itself.
+    // The cutout joins the picture here, ahead of everything that makes the look.
+    vec4 fig = vec4(0.0);
+    vec3 ambient = vec3(0.5);
+    vec2 fp = s;
+    if (uFigShow > 0.0) {
+        // It is nearer than the photo: it leans against the pointer more, sways a
+        // little on its own, and ripples in the same haze.
+        fp = s + vec2(uPointer.x * 0.016, -uPointer.y * 0.01)
+            + vec2(0.003 * sin(uTime * 0.35), 0.002 * cos(uTime * 0.27))
+            + wob * 1.5;
+
+        // The light where it stands: a wide, blurry read of the photo behind it.
+        vec2 at = camB.xy + vec2(uFig.x, -uFig.y) * camB.zw;
+        vec2 reach = 0.2 * camB.zw;
+        ambient = (texture2D(uB, mirror(at), 5.0).rgb
+            + texture2D(uB, mirror(at + reach), 5.0).rgb
+            + texture2D(uB, mirror(at - reach), 5.0).rgb
+            + texture2D(uB, mirror(at + reach * vec2(1.0, -1.0)), 5.0).rgb
+            + texture2D(uB, mirror(at + reach * vec2(-1.0, 1.0)), 5.0).rgb) / 5.0;
+
+        fig = lit(figure(fp), ambient);
+        col = col * (1.0 - fig.a) + fig.rgb + vec3(1.0, 0.76, 0.22) * scanline(fp);
+    }
+
+    // Soft focus: blur the picture a little and screen that back over itself.
     float soft = 1.0 - smoothstep(0.0, 0.5, travel);
     if (soft > 0.0) {
         vec2 radius = vec2(0.016 / va, 0.016);
@@ -128,12 +208,22 @@ void main() {
         } else {
             halo = bloom(uB, camB.xy + dB + wob, radius * camB.zw, jit * 6.2832);
         }
+        if (uFigShow > 0.0) {
+            vec4 glow = vec4(0.0);
+            for (int i = 0; i < RING; i++) {
+                float f = (float(i) + 0.5) / float(RING);
+                float a = float(i) * 2.39996 + jit * 6.2832;
+                glow += figure(fp + vec2(cos(a), sin(a)) * sqrt(f) * radius);
+            }
+            glow = lit(glow / float(RING), ambient);
+            halo = halo * (1.0 - glow.a) + glow.rgb;
+        }
         col = mix(col, halo, 0.3 * soft);
         col = mix(col, 1.0 - (1.0 - col) * (1.0 - halo * 0.5), 0.6 * soft);
     }
 
     // Grade: ease the saturation, lift blacks to indigo, warm the whites.
-    float l = dot(col, vec3(0.299, 0.587, 0.114));
+    float l = lum(col);
     col = mix(vec3(l), col, 0.9);
     col = mix(vec3(0.055, 0.06, 0.15), vec3(1.0, 0.975, 0.94), col);
 
@@ -145,8 +235,9 @@ void main() {
     col += vec3(1.0, 0.9, 0.8) * 0.28 * pow(travel, 3.0);
 
     // Behind reading text: darker, cooler, heaviest on the left where the text sits.
+    // The cutout is something to look at, so it barely darkens.
     float shade = mix(0.42, 0.74, smoothstep(-0.25, 0.45, s.x));
-    col = mix(col, col * shade * vec3(0.9, 0.93, 1.08), uDim);
+    col = mix(col, col * shade * vec3(0.9, 0.93, 1.08), uDim * (1.0 - 0.8 * fig.a));
 
     col *= 1.0 - 0.38 * smoothstep(0.35, 0.95, length(s) * 1.25);
 

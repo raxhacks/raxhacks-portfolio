@@ -21,6 +21,12 @@
   color-scheme: dark;
 }
 
+/* The portfolio turns swipes into navigation, so the page itself never rubber-bands. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-blink {
     animation: none;
