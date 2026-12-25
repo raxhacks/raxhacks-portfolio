@@ -3,7 +3,7 @@
 export const profile = {
     name: "Raxhacks",
     tagline: "Software engineer & founder",
-    bio: "I'm a software engineer. Before this I was a founder, building in ed-tech and audio. Off the clock, I'm training or eating lots of food.",
+    bio: "I'm a software engineer. Love start-ups. Off the clock, I'm training or doing massive mukbangs.",
 };
 
 // Current work — the one status that matters.

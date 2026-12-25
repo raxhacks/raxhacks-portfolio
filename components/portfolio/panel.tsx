@@ -117,6 +117,16 @@ export default function Panel({
                         {project.cutout && <Cutout {...project.cutout} className={s.inset} />}
                         <p className={s.summary}>{project.summary}</p>
                         {project.details?.map((line) => <p key={line}>{line}</p>)}
+                        {project.parts && (
+                            <dl className={s.parts}>
+                                {project.parts.map((part) => (
+                                    <div key={part.name}>
+                                        <dt>{part.name}</dt>
+                                        <dd>{part.text}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        )}
                         {project.stack && (
                             <p className={s.aside}>Built with {project.stack.join(", ")}</p>
                         )}
